@@ -32,7 +32,7 @@ variable "ghcr_username" {
 variable "gateway_tag" {
   type        = string
   default     = "sha-2f103d2"
-  description = "Étiquette de l'image intake-py (workflow ci : sha-<commit>). Constaté le 19 octobre : l'ancienne étiquette 0.1.2 date du 18 au matin et ne contient ni le résumé post-appel, ni la base Postgres, ni la signature Telnyx, ni le RAG."
+  description = "Étiquette de l'image intake-py (workflow ci : sha-<commit>). sha-2f103d2 précède l'API /staff, le jeton interne et le flux audio signé : la remplacer par l'étiquette du commit de main publié par la CI après le merge de l'audit de décembre."
 }
 
 variable "tts_model" {
@@ -47,9 +47,9 @@ variable "worker_tag" {
 }
 
 variable "litellm_tag" {
-  description = "Comme dans le chart : « latest » n'est pas épinglé, à remplacer par un digest."
+  description = "Version stable de LiteLLM, épinglée par digest (relevé le 22 déc. 2026 sur ghcr.io/berriai/litellm). Changer les deux ensemble."
   type        = string
-  default     = "latest"
+  default     = "main-v1.83.14-stable@sha256:c81eb79cd4333c6cfe374c0ec929110fd23f0ee5f7fd198855a6fbddc77b83ba"
 }
 
 # --- Phases de déploiement (voir README.md)

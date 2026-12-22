@@ -39,9 +39,13 @@ On peut aussi relancer le workflow `deploy` avec l'étiquette d'une image plus a
 
 ## Secrets
 
-Les mots de passe et clés ne sont pas dans ce dépôt. Le script `k8s/secrets.sh` crée les secrets du cluster à partir de fichiers `.env` locaux, qui sont ignorés par git.
+Les mots de passe et clés ne sont pas dans ce dépôt. Le `.env` de `intake-py` doit contenir `STAFF_API_TOKEN` (API du tableau de bord du cabinet, `/staff`) : sans lui, ces routes répondent 503. L'application web `intake-desk` (dépôt `ai-labs`) utilise la même valeur. Le script `k8s/secrets.sh` crée les secrets du cluster à partir de fichiers `.env` locaux, qui sont ignorés par git ; pour la passerelle, il ne copie qu'une liste fermée de variables (jamais les réglages de débogage comme `WEBHOOK_SIGNATURE_OFF` ou `LOGS_EN_CLAIR`).
 
 ## Limites connues
 
-- Le proxy LiteLLM utilise l'étiquette `latest` : à épingler par digest.
-- Le déploiement est volontairement manuel ; il n'y a pas de déploiement automatique après la CI.
+- Le déploiement est volontairement manuel ; il n'y a pas de déploiement automatique après la CI. Le workflow refuse toute étiquette qui n'a pas la forme `sha-<commit>`.
+- LiteLLM est épinglé par digest (`main-v1.83.14-stable`) : une mise à jour se fait en changeant la version et le digest ensemble, dans `chart/values.yaml`, `k8s/20-litellm.yaml`, `compose.yaml` et `terraform/variables.tf`.
+- Les manifestes de `k8s/` (hors `secrets.sh`, `deploy-rbac.yaml` et les émetteurs de certificats) précèdent le chart : c'est le chart qui fait foi.
+- Azure : la base Postgres accepte les connexions de tous les services Azure (règle 0.0.0.0, TLS et mot de passe de 32 caractères), et les deux bases partagent le compte administrateur. La version de production passe par un réseau virtuel et un rôle par base (voir `terraform/README.md`).
+- Azure : une seule identité lit tous les secrets de Key Vault, et l'état Terraform est local. À séparer et à déplacer dans un compte de stockage avant un usage réel.
+- Après le merge de l'audit de décembre, `gateway_tag` (Terraform) et l'étiquette déployée par Helm doivent passer au commit de `main` publié par la CI : `sha-2f103d2` précède l'API `/staff`, le jeton interne et le flux audio signé.

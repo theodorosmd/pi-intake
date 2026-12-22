@@ -1,3 +1,4 @@
+# Historique : manifeste d'avant le chart Helm (chart/), qui fait foi. Gardé pour référence.
 # Passer à letsencrypt-prod une fois le certificat de test obtenu.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
