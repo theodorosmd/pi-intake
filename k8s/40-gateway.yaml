@@ -1,3 +1,4 @@
+# Historique : manifeste d'avant le chart Helm (chart/), qui fait foi. Gardé pour référence.
 # Passerelle d'appel : le seul service exposé à Internet (voir 50-ingress.yaml).
 # 1 seul replica : dossiers et réservations vivent en mémoire (pas de partage entre copies).
 apiVersion: v1

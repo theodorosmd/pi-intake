@@ -1,3 +1,4 @@
+# Historique : manifeste d'avant le chart Helm (chart/), qui fait foi. Gardé pour référence.
 apiVersion: v1
 kind: Service
 metadata:

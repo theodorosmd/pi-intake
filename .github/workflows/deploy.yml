@@ -17,9 +17,9 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
         with:
           version: v4.0.0
 
@@ -44,9 +44,12 @@ jobs:
           echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
 
       - name: Déployer
+        env:
+          TAG: ${{ inputs.tag }}   # passé par l'environnement, jamais collé dans le script (injection)
         run: |
+          [[ "$TAG" =~ ^sha-[0-9a-f]{7,40}$ ]] || { echo "Étiquette refusée : $TAG (attendu sha-xxxxxxx)"; exit 1; }
           helm upgrade --install intake ./chart -n intake \
-            --set gateway.image.tag="${{ inputs.tag }}" \
+            --set-string gateway.image.tag="$TAG" \
             --force-conflicts --wait --timeout 5m
 
       - name: Vérifier

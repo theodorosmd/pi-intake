@@ -1,3 +1,4 @@
+# Historique : manifeste d'avant le chart Helm (chart/), qui fait foi. Gardé pour référence.
 # Base de LiteLLM (virtual keys, budgets). Un seul replica : une base n'est pas "scalable" en ajoutant des copies.
 apiVersion: v1
 kind: Service

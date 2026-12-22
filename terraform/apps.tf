@@ -196,7 +196,7 @@ resource "azurerm_container_app" "litellm" {
 
     container {
       name   = "litellm"
-      image  = "docker.litellm.ai/berriai/litellm:${var.litellm_tag}"
+      image  = "ghcr.io/berriai/litellm:${var.litellm_tag}"
       cpu    = 0.5
       memory = "1Gi" # mesuré ~590-656 Mi
       args   = ["--config", "/mnt/config/litellm-config"]

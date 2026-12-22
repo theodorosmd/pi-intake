@@ -33,8 +33,8 @@ worker:
 
 litellm:
   image:
-    repository: docker.litellm.ai/berriai/litellm
-    tag: latest                       # à épingler par digest
+    repository: ghcr.io/berriai/litellm
+    tag: main-v1.83.14-stable@sha256:c81eb79cd4333c6cfe374c0ec929110fd23f0ee5f7fd198855a6fbddc77b83ba   # version stable épinglée par digest (22 déc. 2026)
   # Mesuré : ~590-656 Mi, stable.
   resources:
     requests:
