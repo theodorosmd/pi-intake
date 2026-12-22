@@ -8,7 +8,9 @@ imagePullSecret: ghcr-pull
 gateway:
   image:
     repository: ghcr.io/theodorosmd/intake-py
-    tag: "0.1.2"
+    # Étiquette publiée par la CI d'intake-py (sha-<commit de main>). Le déploiement la passe
+    # toujours en argument (workflow deploy) ; celle-ci sert à un `helm upgrade` à la main.
+    tag: "sha-GATEWAY"
   # Mesuré le 19 oct. : l'alias openai/gpt-4o-mini-tts reste sans réponse une fois sur deux ; tts-1 : 20/20 en moins de 3 s.
   ttsModel: openai/tts-1
   # Mesuré le 18 oct. : ~270-293 Mi au repos comme en appel (la bibliothèque litellm pèse ~250 Mi).
@@ -23,6 +25,9 @@ worker:
   image:
     repository: ghcr.io/theodorosmd/summary-worker
     tag: "0.1.1"
+  # Le worker passe par LiteLLM, comme la passerelle : même clé virtuelle (budget, révocation),
+  # plus de clé OpenAI dans le worker. Nom d'un modèle de files/litellm-config.yaml.
+  llmModel: openai/llm-openai
   # Mesuré : ~213-231 Mi au repos (litellm).
   resources:
     requests:
@@ -54,6 +59,16 @@ postgres:
       memory: 128Mi
     limits:
       memory: 256Mi
+
+# Durcissement des pods de la passerelle et du worker (images non root, uid 10001).
+securityContext:
+  runAsUser: 10001
+
+# NetworkPolicies : seul l'ingress (Traefik, namespace kube-system) joint la passerelle ; LiteLLM,
+# le worker et Postgres ne sont joignables que depuis les pods du namespace qui en ont besoin.
+networkPolicies:
+  enabled: true
+  ingressNamespace: kube-system
 
 # Base de la passerelle, dans l'instance Postgres ci-dessus (voir templates/intake-db.yaml).
 intakeDb:

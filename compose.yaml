@@ -1,25 +1,47 @@
+# Démonstration locale. Les dossiers vont dans une vraie base (intake-db) : sans DATABASE_URL, la
+# passerelle garderait tout en mémoire et perdrait chaque dossier au redémarrage.
+# INTERNAL_TOKEN est obligatoire (même valeur pour la passerelle et le worker) :
+#   INTERNAL_TOKEN=$(openssl rand -hex 32) docker compose up
 services:
   call-gateway:
     build: ../intake-py
     ports:
       - "8000:8000"
+    env_file:
+      - ../intake-py/.env
     environment:
       - WORKER_URL=http://summary-worker:8000
+      - DATABASE_URL=postgresql://intake:intake@intake-db:5432/intake
+      - INTERNAL_TOKEN=${INTERNAL_TOKEN:?INTERNAL_TOKEN est requis (openssl rand -hex 32)}
     depends_on:
       - summary-worker
+      - intake-db
+    mem_limit: 512m
+  intake-db:
+    image: pgvector/pgvector:pg16
+    environment:
+      - POSTGRES_USER=intake
+      - POSTGRES_PASSWORD=intake
+      - POSTGRES_DB=intake
+    volumes:
+      - intake-db-data:/var/lib/postgresql/data
+    mem_limit: 256m
   summary-worker:
     build: ../summary-worker
     ports:
       - "8001:8000"
     env_file:
       - ../summary-worker/.env
+    environment:
+      - INTERNAL_TOKEN=${INTERNAL_TOKEN:?INTERNAL_TOKEN est requis (openssl rand -hex 32)}
+    mem_limit: 512m
   litellm:
     image: ghcr.io/berriai/litellm:main-v1.83.14-stable@sha256:c81eb79cd4333c6cfe374c0ec929110fd23f0ee5f7fd198855a6fbddc77b83ba
     command: ["--config", "/app/config.yaml"]
     ports:
       - "4000:4000"
     volumes:
-      - ./litellm/config.yaml:/app/config.yaml:ro
+      - ./chart/files/litellm-config.yaml:/app/config.yaml:ro
     env_file:
       - ./litellm/.env
     environment:
@@ -27,6 +49,7 @@ services:
       - DATABASE_URL=postgresql://litellm:litellm@litellm-db:5432/litellm
     depends_on:
       - litellm-db
+    mem_limit: 900m
   litellm-db:
     image: postgres:16
     environment:
@@ -38,3 +61,4 @@ services:
 
 volumes:
   litellm-db-data:
+  intake-db-data:

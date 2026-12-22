@@ -33,7 +33,10 @@ Le fichier `.terraform.lock.hcl`, créé par `terraform init`, se versionne avec
 - Un compte qui peut créer des attributions de rôle (Propriétaire, ou Administrateur de l'accès utilisateur) :
   Terraform te donne le droit d'écrire dans le coffre et donne aux applications le droit de le lire.
 - Un jeton GitHub **en lecture seule** (droit `read:packages`) : les images `intake-py` et `summary-worker` sont privées.
-- Tes fichiers `.env` habituels (`intake-py/.env`, `summary-worker/.env`, `pi-intake/litellm/.env`).
+- Tes fichiers `.env` habituels (`intake-py/.env`, `pi-intake/litellm/.env`). Le worker n'a plus de clé à lui : il passe
+  par LiteLLM avec la clé de la passerelle, et le jeton interne est tiré par Terraform.
+- L'étiquette de l'image de la passerelle (`gateway_tag = "sha-<commit de main>"` dans `terraform.tfvars`) : elle n'a
+  plus de valeur par défaut.
 
 ## Mise en place
 

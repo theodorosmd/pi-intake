@@ -31,8 +31,30 @@ variable "ghcr_username" {
 
 variable "gateway_tag" {
   type        = string
-  default     = "sha-2f103d2"
-  description = "Étiquette de l'image intake-py (workflow ci : sha-<commit>). sha-2f103d2 précède l'API /staff, le jeton interne et le flux audio signé : la remplacer par l'étiquette du commit de main publié par la CI après le merge de l'audit de décembre."
+  description = "Étiquette de l'image intake-py publiée par sa CI : sha-<commit de main>. Pas de valeur par défaut : une étiquette ancienne déployait une passerelle sans les correctifs de sécurité."
+
+  validation {
+    condition     = can(regex("^sha-[0-9a-f]{7,40}$", var.gateway_tag))
+    error_message = "gateway_tag doit être une étiquette sha-<commit> publiée par la CI d'intake-py."
+  }
+}
+
+variable "retention_days" {
+  type        = number
+  default     = 0
+  description = "Transcriptions effacées après ce nombre de jours (le résumé reste). 0 = gardées."
+}
+
+variable "stt_language" {
+  type        = string
+  default     = "en-US"
+  description = "Langue de la transcription. multi : anglais et espagnol (l'agent propose alors l'espagnol)."
+}
+
+variable "worker_llm_model" {
+  type        = string
+  default     = "openai/llm-openai"
+  description = "Modèle du worker, nom connu du proxy LiteLLM (le worker passe par le proxy, avec la clé de la passerelle)."
 }
 
 variable "tts_model" {

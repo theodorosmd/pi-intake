@@ -1,4 +1,14 @@
 # Proxy LiteLLM : interne au cluster (aucune route publique).
+# Sa configuration (aucune clé dedans : elle lit des variables d'environnement) fait partie du chart.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: litellm-config
+  namespace: {{ .Release.Namespace }}
+data:
+  config.yaml: |
+{{ .Files.Get "files/litellm-config.yaml" | indent 4 }}
+---
 apiVersion: v1
 kind: Service
 metadata:
@@ -24,10 +34,16 @@ spec:
     metadata:
       labels:
         app: litellm
+      annotations:
+        # Une modification de la configuration redémarre LiteLLM au déploiement suivant.
+        checksum/config: {{ .Files.Get "files/litellm-config.yaml" | sha256sum }}
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: litellm
           image: {{ .Values.litellm.image.repository }}:{{ .Values.litellm.image.tag }}
+          securityContext:
+            allowPrivilegeEscalation: false
           args: ["--config", "/app/config.yaml"]
           ports:
             - containerPort: 4000
@@ -47,17 +63,20 @@ spec:
               path: /health/liveliness
               port: 4000
             periodSeconds: 5
+            timeoutSeconds: 3
             failureThreshold: 36   # jusqu'à 3 min : migrations de la base au premier démarrage
           readinessProbe:
             httpGet:
               path: /health/readiness
               port: 4000
             periodSeconds: 10
+            timeoutSeconds: 5
           livenessProbe:
             httpGet:
               path: /health/liveliness
               port: 4000
             periodSeconds: 20
+            timeoutSeconds: 5
           resources:
             {{- toYaml .Values.litellm.resources | nindent 12 }}
           volumeMounts:

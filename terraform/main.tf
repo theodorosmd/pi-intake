@@ -25,7 +25,7 @@ locals {
   # fichiers .env (jamais leurs valeurs). PUBLIC_HOST, LLM_API_BASE et WORKER_URL sont fixés plus bas.
   secrets_par_app = {
     gateway = ["TELNYX_API_KEY", "TELNYX_PUBLIC_KEY", "OPENAI_API_KEY", "LLM_MODEL", "MCP_TOKEN", "STAFF_API_TOKEN", "LLM_API_KEY"]
-    worker  = ["OPENAI_API_KEY", "LLM_MODEL"]
+    worker  = []
     litellm = ["OPENAI_API_KEY", "TELNYX_API_KEY", "LITELLM_MASTER_KEY", "LITELLM_SALT_KEY"]
   }
 
@@ -111,4 +111,17 @@ resource "azurerm_container_app_environment" "env" {
   location                   = azurerm_resource_group.rg.location
   log_analytics_workspace_id = azurerm_log_analytics_workspace.logs.id
   tags                       = local.etiquettes
+}
+
+# Jeton des routes internes, partagé par la passerelle et le worker (/summarize).
+resource "random_password" "interne" {
+  length  = 48
+  special = false
+}
+
+resource "azurerm_key_vault_secret" "jeton_interne" {
+  name         = "internal-token"
+  value        = random_password.interne.result
+  key_vault_id = azurerm_key_vault.kv.id
+  depends_on   = [time_sleep.droits_kv]
 }

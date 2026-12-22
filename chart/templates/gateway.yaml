@@ -29,6 +29,12 @@ spec:
       labels:
         app: intake-gateway
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.securityContext.runAsUser }}
+        seccompProfile:
+          type: RuntimeDefault
       imagePullSecrets:
         - name: {{ .Values.imagePullSecret }}
       # Attend que la base intake soit prête (créée et équipée par le Job intake-db-init).
@@ -42,6 +48,11 @@ spec:
                   name: intake-db
                   key: PASSWORD
           # Prête = l'utilisateur intake se connecte ET pgvector est installé (sinon le schéma échouerait).
+          securityContext:
+            runAsUser: 999   # utilisateur postgres de l'image
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
           command: ["bash", "-c", "until psql -h litellm-db -U intake -d intake -tAc \"select 1 from pg_extension where extname = 'vector'\" 2>/dev/null | grep -q 1; do echo 'base intake pas prête'; sleep 3; done"]
           resources:
             requests:
@@ -52,6 +63,10 @@ spec:
       containers:
         - name: gateway
           image: {{ .Values.gateway.image.repository }}:{{ .Values.gateway.image.tag }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
           ports:
             - containerPort: 8000
           envFrom:
@@ -78,15 +93,33 @@ spec:
                 secretKeyRef:
                   name: gateway-llm-key
                   key: LLM_API_KEY
+            - name: INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: internal-token
+                  key: INTERNAL_TOKEN
+          # Démarrage : schéma et index de la base de connaissances (jusqu'à 2 min).
+          startupProbe:
+            httpGet:
+              path: /livez
+              port: 8000
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
+          # Prête = joint sa base (/health). Vivante = le processus répond (/livez, sans la base) :
+          # un hoquet de Postgres retire la passerelle du trafic sans la redémarrer ni couper les appels.
           readinessProbe:
             httpGet:
               path: /health
               port: 8000
             periodSeconds: 10
+            timeoutSeconds: 3
           livenessProbe:
             httpGet:
-              path: /health
+              path: /livez
               port: 8000
             periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
           resources:
             {{- toYaml .Values.gateway.resources | nindent 12 }}

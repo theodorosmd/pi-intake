@@ -1,0 +1,97 @@
+{{- if .Values.networkPolicies.enabled }}
+# Entrées autorisées dans le namespace, service par service ; tout le reste est refusé.
+# Les sorties restent ouvertes (Telnyx, OpenAI, DNS) : seules les entrées sont filtrées.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: tout-refuser-en-entree
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+# La passerelle : seulement depuis l'ingress (Traefik).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: passerelle
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: intake-gateway
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.networkPolicies.ingressNamespace }}
+      ports:
+        - port: 8000
+---
+# LiteLLM : la passerelle et le worker.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: litellm
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: litellm
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: intake-gateway
+        - podSelector:
+            matchLabels:
+              app: summary-worker
+      ports:
+        - port: 4000
+---
+# Le worker : la passerelle seule.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: summary-worker
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: summary-worker
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: intake-gateway
+      ports:
+        - port: 8000
+---
+# Postgres : LiteLLM, la passerelle (et son conteneur d'attente), les Jobs de la base.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: litellm-db
+  namespace: {{ .Release.Namespace }}
+spec:
+  podSelector:
+    matchLabels:
+      app: litellm-db
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: litellm
+        - podSelector:
+            matchLabels:
+              app: intake-gateway
+        - podSelector:
+            matchLabels:
+              acces-base: "oui"
+      ports:
+        - port: 5432
+{{- end }}

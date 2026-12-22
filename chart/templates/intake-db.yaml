@@ -14,7 +14,11 @@ spec:
   backoffLimit: 30            # LiteLLM-db peut mettre un moment à démarrer lors d'une installation neuve
   ttlSecondsAfterFinished: 600
   template:
+    metadata:
+      labels:
+        acces-base: "oui"   # autorisé à joindre litellm-db (voir networkpolicies.yaml)
     spec:
+      automountServiceAccountToken: false
       restartPolicy: OnFailure
       containers:
         - name: init
@@ -91,7 +95,11 @@ spec:
     spec:
       backoffLimit: 2
       template:
+        metadata:
+          labels:
+            acces-base: "oui"
         spec:
+          automountServiceAccountToken: false
           restartPolicy: OnFailure
           containers:
             - name: pg-dump
