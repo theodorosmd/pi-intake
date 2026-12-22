@@ -45,6 +45,7 @@ spec:
             - secretRef:
                 name: worker-env
           env:
+            {{- if .Values.worker.viaProxy }}
             - name: LLM_API_BASE
               value: http://litellm:4000
             - name: LLM_MODEL
@@ -54,6 +55,7 @@ spec:
                 secretKeyRef:
                   name: gateway-llm-key
                   key: LLM_API_KEY
+            {{- end }}
             # Le même jeton que la passerelle : /summarize refuse tout appel sans lui.
             - name: INTERNAL_TOKEN
               valueFrom:

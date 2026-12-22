@@ -10,6 +10,7 @@
 
 locals {
   secrets_gateway = { for k, v in local.secrets_kv : k => v if v.app == "gateway" }
+  secrets_worker  = { for k, v in local.secrets_kv : k => v if v.app == "worker" }
   secrets_litellm = { for k, v in local.secrets_kv : k => v if v.app == "litellm" }
 
   # Adresse (sans version) d'un secret dans Key Vault : l'application suit la dernière version, avec un délai d'environ 30 minutes.
@@ -301,10 +302,22 @@ resource "azurerm_container_app" "worker" {
   }
 
   # La clé virtuelle de la passerelle (même budget, même révocation) et le jeton interne.
-  secret {
-    name                = "gateway-llm-api-key"
-    identity            = azurerm_user_assigned_identity.apps.id
-    key_vault_secret_id = local.uri_secret["gateway-llm-api-key"]
+  dynamic "secret" {
+    for_each = var.worker_via_proxy ? ["gateway-llm-api-key"] : []
+    content {
+      name                = secret.value
+      identity            = azurerm_user_assigned_identity.apps.id
+      key_vault_secret_id = local.uri_secret[secret.value]
+    }
+  }
+
+  dynamic "secret" {
+    for_each = local.secrets_worker
+    content {
+      name                = secret.key
+      identity            = azurerm_user_assigned_identity.apps.id
+      key_vault_secret_id = local.uri_secret[secret.key]
+    }
   }
 
   secret {
@@ -334,17 +347,27 @@ resource "azurerm_container_app" "worker" {
       cpu    = 0.25
       memory = "0.5Gi" # mesuré ~213-231 Mi
 
-      env {
-        name  = "LLM_API_BASE"
-        value = local.base_litellm
+      # Par le proxy (worker_via_proxy) ou directement chez OpenAI avec ses propres secrets.
+      dynamic "env" {
+        for_each = var.worker_via_proxy ? { LLM_API_BASE = local.base_litellm, LLM_MODEL = var.worker_llm_model } : {}
+        content {
+          name  = env.key
+          value = env.value
+        }
       }
-      env {
-        name  = "LLM_MODEL"
-        value = var.worker_llm_model
+      dynamic "env" {
+        for_each = var.worker_via_proxy ? ["gateway-llm-api-key"] : []
+        content {
+          name        = "LLM_API_KEY"
+          secret_name = env.value
+        }
       }
-      env {
-        name        = "LLM_API_KEY"
-        secret_name = "gateway-llm-api-key"
+      dynamic "env" {
+        for_each = local.secrets_worker
+        content {
+          name        = env.value.env
+          secret_name = env.key
+        }
       }
       env {
         name        = "INTERNAL_TOKEN"

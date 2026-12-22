@@ -25,9 +25,12 @@ worker:
   image:
     repository: ghcr.io/theodorosmd/summary-worker
     tag: "0.1.1"
-  # Le worker passe par LiteLLM, comme la passerelle : même clé virtuelle (budget, révocation),
-  # plus de clé OpenAI dans le worker. Nom d'un modèle de files/litellm-config.yaml.
-  llmModel: openai/llm-openai
+  # viaProxy : le worker passe par LiteLLM, comme la passerelle (même clé virtuelle : budget,
+  # révocation ; plus de clé OpenAI dans le worker). Il faut une image du worker qui lit
+  # LLM_API_BASE (summary-worker à partir de sha-244294f) : 0.1.1 ne le fait pas et échouerait.
+  # À passer à true avec l'étiquette de cette image, une fois publiée.
+  viaProxy: false
+  llmModel: openai/llm-openai   # nom d'un modèle de files/litellm-config.yaml
   # Mesuré : ~213-231 Mi au repos (litellm).
   resources:
     requests:

@@ -51,6 +51,12 @@ variable "stt_language" {
   description = "Langue de la transcription. multi : anglais et espagnol (l'agent propose alors l'espagnol)."
 }
 
+variable "worker_via_proxy" {
+  type        = bool
+  default     = false
+  description = "Le worker passe par LiteLLM avec la clé de la passerelle. Demande une image du worker qui lit LLM_API_BASE (à partir de sha-244294f) ; sinon il garde sa clé OpenAI (secrets worker-openai-api-key et worker-llm-model)."
+}
+
 variable "worker_llm_model" {
   type        = string
   default     = "openai/llm-openai"

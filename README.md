@@ -54,7 +54,7 @@ Les mots de passe et clés ne sont pas dans ce dépôt. Le `.env` de `intake-py`
 | `ghcr-pull` | `GHCR_USER=… GHCR_TOKEN=… k8s/secrets.sh` | Jeton GHCR en lecture seule (`read:packages`) |
 | `litellm-db`, `intake-db` | `k8s/secrets.sh`, une fois | Mots de passe des bases |
 
-Le worker passe désormais par LiteLLM (`LLM_API_BASE`) avec la clé de la passerelle : sa clé OpenAI n'est plus utilisée dans le cluster.
+Le worker peut passer par LiteLLM (`LLM_API_BASE`) avec la clé de la passerelle (`worker.viaProxy: true`) : il faut pour cela une image du worker publiée après `sha-244294f`. Tant qu'elle n'existe pas, il garde sa clé OpenAI (`worker-env`).
 
 En local, `INTERNAL_TOKEN=$(openssl rand -hex 32) docker compose up` démarre tout, avec une vraie base pour les dossiers (`intake-db`).
 

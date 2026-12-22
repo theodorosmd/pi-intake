@@ -25,7 +25,7 @@ locals {
   # fichiers .env (jamais leurs valeurs). PUBLIC_HOST, LLM_API_BASE et WORKER_URL sont fixés plus bas.
   secrets_par_app = {
     gateway = ["TELNYX_API_KEY", "TELNYX_PUBLIC_KEY", "OPENAI_API_KEY", "LLM_MODEL", "MCP_TOKEN", "STAFF_API_TOKEN", "LLM_API_KEY"]
-    worker  = []
+    worker  = var.worker_via_proxy ? [] : ["OPENAI_API_KEY", "LLM_MODEL"]
     litellm = ["OPENAI_API_KEY", "TELNYX_API_KEY", "LITELLM_MASTER_KEY", "LITELLM_SALT_KEY"]
   }
 
