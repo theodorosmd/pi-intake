@@ -8,9 +8,9 @@ imagePullSecret: ghcr-pull
 gateway:
   image:
     repository: ghcr.io/theodorosmd/intake-py
-    # Étiquette publiée par la CI d'intake-py (sha-<commit de main>). Le déploiement la passe
-    # toujours en argument (workflow deploy) ; celle-ci sert à un `helm upgrade` à la main.
-    tag: "sha-GATEWAY"
+    # Étiquette publiée par la CI d'intake-py (sha-<commit de main>) : sha-b0fcc9e = merge du second
+    # audit (/livez, rendez-vous par dossier). Le workflow deploy la passe toujours en argument.
+    tag: "sha-b0fcc9e"
   # Mesuré le 19 oct. : l'alias openai/gpt-4o-mini-tts reste sans réponse une fois sur deux ; tts-1 : 20/20 en moins de 3 s.
   ttsModel: openai/tts-1
   # Mesuré le 18 oct. : ~270-293 Mi au repos comme en appel (la bibliothèque litellm pèse ~250 Mi).
