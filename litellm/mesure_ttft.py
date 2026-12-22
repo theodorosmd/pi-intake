@@ -1,7 +1,7 @@
 """Mesure le délai avant le premier mot de chaque modèle, via le proxy, en streaming.
 
 Usage : python litellm/mesure_ttft.py [modele ...]   (par défaut : llm-agent llm-telnyx)
-Pour tester un autre modèle, ajoute-le dans config.yaml (model_list), redémarre le proxy
+Pour tester un autre modèle, ajoute-le dans chart/files/litellm-config.yaml (model_list), redémarre le proxy
 (docker compose restart litellm), puis passe son nom ici. La clé maître est utilisée.
 """
 

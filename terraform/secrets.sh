@@ -56,7 +56,10 @@ fi
 echo "Key Vault : $KV"
 
 envoyer gateway "$ENV_GATEWAY" TELNYX_API_KEY TELNYX_PUBLIC_KEY OPENAI_API_KEY LLM_MODEL MCP_TOKEN STAFF_API_TOKEN
-envoyer worker  "$ENV_WORKER"  OPENAI_API_KEY LLM_MODEL
+# Clés propres au worker : utilisées tant que worker_via_proxy = false (image du worker antérieure à LLM_API_BASE).
+if [ -f "$ENV_WORKER" ]; then
+  envoyer worker "$ENV_WORKER" OPENAI_API_KEY LLM_MODEL
+fi
 envoyer litellm "$ENV_LITELLM" OPENAI_API_KEY TELNYX_API_KEY LITELLM_MASTER_KEY LITELLM_SALT_KEY
 
 # Clé LLM de la passerelle : les clés virtuelles n'existent qu'une fois LiteLLM démarré sur Azure.

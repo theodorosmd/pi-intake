@@ -6,11 +6,16 @@ on:
       tag:
         description: "Étiquette de l'image intake-py à déployer (ex. sha-0a312e4)"
         required: true
+      worker_tag:
+        description: "Étiquette de l'image summary-worker (vide = celle de chart/values.yaml)"
+        required: false
+        default: ""
 
 concurrency: deploy-intake
 
 permissions:
   contents: read
+  packages: read   # vérifier que les images existent avant de toucher au cluster
 
 jobs:
   deploy:
@@ -18,6 +23,24 @@ jobs:
     environment: production
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Vérifier les étiquettes et l'existence des images
+        env:
+          TAG: ${{ inputs.tag }}
+          WORKER_TAG: ${{ inputs.worker_tag }}
+          GH_TOKEN: ${{ secrets.GHCR_READ_TOKEN || github.token }}
+          ACTEUR: ${{ github.actor }}
+        run: |
+          [[ "$TAG" =~ ^sha-[0-9a-f]{7,40}$ ]] || { echo "Étiquette refusée : $TAG (attendu sha-xxxxxxx)"; exit 1; }
+          [[ -z "$WORKER_TAG" || "$WORKER_TAG" =~ ^(sha-[0-9a-f]{7,40}|[0-9]+\.[0-9]+\.[0-9]+)$ ]] \
+            || { echo "Étiquette du worker refusée : $WORKER_TAG"; exit 1; }
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$ACTEUR" --password-stdin
+          docker manifest inspect "ghcr.io/theodorosmd/intake-py:$TAG" > /dev/null \
+            || { echo "Image introuvable : intake-py:$TAG (la CI l'a-t-elle publiée ?)"; exit 1; }
+          if [ -n "$WORKER_TAG" ]; then
+            docker manifest inspect "ghcr.io/theodorosmd/summary-worker:$WORKER_TAG" > /dev/null \
+              || { echo "Image introuvable : summary-worker:$WORKER_TAG"; exit 1; }
+          fi
 
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
         with:
@@ -46,11 +69,14 @@ jobs:
       - name: Déployer
         env:
           TAG: ${{ inputs.tag }}   # passé par l'environnement, jamais collé dans le script (injection)
+          WORKER_TAG: ${{ inputs.worker_tag }}
         run: |
-          [[ "$TAG" =~ ^sha-[0-9a-f]{7,40}$ ]] || { echo "Étiquette refusée : $TAG (attendu sha-xxxxxxx)"; exit 1; }
-          helm upgrade --install intake ./chart -n intake \
-            --set-string gateway.image.tag="$TAG" \
-            --force-conflicts --wait --timeout 5m
+          options=(--set-string gateway.image.tag="$TAG")
+          [ -n "$WORKER_TAG" ] && options+=(--set-string worker.image.tag="$WORKER_TAG")
+          # --rollback-on-failure : des pods qui ne deviennent pas prêts ramènent la révision précédente.
+          # --take-ownership : reprend le ConfigMap litellm-config créé autrefois hors du chart.
+          helm upgrade --install intake ./chart -n intake "${options[@]}" \
+            --force-conflicts --take-ownership --wait --timeout 5m --rollback-on-failure
 
       - name: Vérifier
         run: |

@@ -51,6 +51,12 @@ resource "azurerm_container_app" "gateway" {
     key_vault_secret_id = azurerm_key_vault_secret.url_intake.versionless_id
   }
 
+  secret {
+    name                = azurerm_key_vault_secret.jeton_interne.name
+    identity            = azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = azurerm_key_vault_secret.jeton_interne.versionless_id
+  }
+
   dynamic "secret" {
     for_each = local.secrets_gateway
     content {
@@ -101,6 +107,18 @@ resource "azurerm_container_app" "gateway" {
         name        = "DATABASE_URL"
         secret_name = azurerm_key_vault_secret.url_intake.name
       }
+      env {
+        name        = "INTERNAL_TOKEN"
+        secret_name = azurerm_key_vault_secret.jeton_interne.name
+      }
+      env {
+        name  = "RETENTION_DAYS"
+        value = tostring(var.retention_days)
+      }
+      env {
+        name  = "STT_LANGUAGE"
+        value = var.stt_language
+      }
 
       dynamic "env" {
         for_each = local.secrets_gateway
@@ -110,18 +128,22 @@ resource "azurerm_container_app" "gateway" {
         }
       }
 
+      # Prête = joint sa base ; vivante = le processus répond (/livez ne touche pas la base :
+      # un hoquet de Postgres ne redémarre pas la passerelle au milieu d'un appel).
       readiness_probe {
         transport        = "HTTP"
         port             = 8000
         path             = "/health"
         interval_seconds = 10
+        timeout          = 3
       }
 
       liveness_probe {
         transport        = "HTTP"
         port             = 8000
-        path             = "/health"
+        path             = "/livez"
         interval_seconds = 20
+        timeout          = 3
       }
     }
   }
@@ -166,11 +188,11 @@ resource "azurerm_container_app" "litellm" {
     }
   }
 
-  # La configuration (litellm/config.yaml) ne contient aucune clé : elle lit des variables d'environnement.
+  # La configuration (chart/files/litellm-config.yaml) ne contient aucune clé : elle lit des variables d'environnement.
   # Elle est montée comme un fichier, avec le même contenu que le ConfigMap du cluster.
   secret {
     name  = "litellm-config"
-    value = file("${path.module}/../litellm/config.yaml")
+    value = file("${path.module}/../chart/files/litellm-config.yaml")
   }
 
   ingress {
@@ -279,6 +301,16 @@ resource "azurerm_container_app" "worker" {
     key_vault_secret_id = "${azurerm_key_vault.kv.vault_uri}secrets/ghcr-token"
   }
 
+  # La clé virtuelle de la passerelle (même budget, même révocation) et le jeton interne.
+  dynamic "secret" {
+    for_each = var.worker_via_proxy ? ["gateway-llm-api-key"] : []
+    content {
+      name                = secret.value
+      identity            = azurerm_user_assigned_identity.apps.id
+      key_vault_secret_id = local.uri_secret[secret.value]
+    }
+  }
+
   dynamic "secret" {
     for_each = local.secrets_worker
     content {
@@ -286,6 +318,12 @@ resource "azurerm_container_app" "worker" {
       identity            = azurerm_user_assigned_identity.apps.id
       key_vault_secret_id = local.uri_secret[secret.key]
     }
+  }
+
+  secret {
+    name                = azurerm_key_vault_secret.jeton_interne.name
+    identity            = azurerm_user_assigned_identity.apps.id
+    key_vault_secret_id = azurerm_key_vault_secret.jeton_interne.versionless_id
   }
 
   ingress {
@@ -309,12 +347,31 @@ resource "azurerm_container_app" "worker" {
       cpu    = 0.25
       memory = "0.5Gi" # mesuré ~213-231 Mi
 
+      # Par le proxy (worker_via_proxy) ou directement chez OpenAI avec ses propres secrets.
+      dynamic "env" {
+        for_each = var.worker_via_proxy ? { LLM_API_BASE = local.base_litellm, LLM_MODEL = var.worker_llm_model } : {}
+        content {
+          name  = env.key
+          value = env.value
+        }
+      }
+      dynamic "env" {
+        for_each = var.worker_via_proxy ? ["gateway-llm-api-key"] : []
+        content {
+          name        = "LLM_API_KEY"
+          secret_name = env.value
+        }
+      }
       dynamic "env" {
         for_each = local.secrets_worker
         content {
           name        = env.value.env
           secret_name = env.key
         }
+      }
+      env {
+        name        = "INTERNAL_TOKEN"
+        secret_name = azurerm_key_vault_secret.jeton_interne.name
       }
 
       readiness_probe {
@@ -333,5 +390,5 @@ resource "azurerm_container_app" "worker" {
     }
   }
 
-  depends_on = [time_sleep.droits_kv]
+  depends_on = [time_sleep.droits_kv, azurerm_container_app.litellm]
 }

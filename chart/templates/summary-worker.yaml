@@ -24,25 +24,55 @@ spec:
       labels:
         app: summary-worker
     spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: {{ .Values.securityContext.runAsUser }}
+        seccompProfile:
+          type: RuntimeDefault
       imagePullSecrets:
         - name: {{ .Values.imagePullSecret }}
       containers:
         - name: summary-worker
           image: {{ .Values.worker.image.repository }}:{{ .Values.worker.image.tag }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
           ports:
             - containerPort: 8000
           envFrom:
             - secretRef:
                 name: worker-env
+          env:
+            {{- if .Values.worker.viaProxy }}
+            - name: LLM_API_BASE
+              value: http://litellm:4000
+            - name: LLM_MODEL
+              value: {{ .Values.worker.llmModel }}
+            - name: LLM_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-llm-key
+                  key: LLM_API_KEY
+            {{- end }}
+            # Le même jeton que la passerelle : /summarize refuse tout appel sans lui.
+            - name: INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: internal-token
+                  key: INTERNAL_TOKEN
           readinessProbe:
             httpGet:
               path: /health
               port: 8000
             periodSeconds: 10
+            timeoutSeconds: 3
           livenessProbe:
             httpGet:
               path: /health
               port: 8000
             periodSeconds: 20
+            timeoutSeconds: 3
           resources:
             {{- toYaml .Values.worker.resources | nindent 12 }}

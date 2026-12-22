@@ -5,6 +5,10 @@ metadata:
   namespace: {{ .Release.Namespace }}
   annotations:
     cert-manager.io/cluster-issuer: {{ .Values.clusterIssuer }}
+    # HTTPS seulement : le webhook Telnyx et les jetons /staff et /mcp ne passent jamais en clair.
+    # (La redirection du port 80 vers 443 se règle sur Traefik lui-même : voir README.)
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
 spec:
   ingressClassName: traefik
   tls:
